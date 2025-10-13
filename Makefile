@@ -15,20 +15,20 @@ build: $(OBJS)
 	$(CXX) $(LDFLAGS) -o main $(OBJS)
 
 main.o: main.c
-	$(CC) $(CFLAGS) -c main.c -o main.o
+	$(CC) $(CFLAGS) -c $< -o $@
 
 manager.o: manager.asm
-	$(ASM) $(ASMFLAGS) manager.asm -o manager.o
+	$(ASM) $(ASMFLAGS) $< -o $@
 
 display_array.o: display_array.asm
-	$(ASM) $(ASMFLAGS) display_array.asm -o display_array.o
+	$(ASM) $(ASMFLAGS) $< -o $@
 
 reverse.o: reverse.cpp
-	$(CXX) $(CPPFLAGS) -c reverse.cpp -o reverse.o
-
-run: build
-	./main
+	$(CXX) $(CPPFLAGS) -c $< -o $@
 
 clean:
 	rm -f *.o main
+
+run: build
+	./main
 
