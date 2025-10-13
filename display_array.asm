@@ -1,63 +1,28 @@
-; display_array.asm — prints array elements neatly, safe and aligned
-; void display_array(long* arr, long count)
+; ===============================================================
+; Program: display_array.asm
+; Author: Abraham Pairo
+; Description: Displays the array contents
+; ===============================================================
 
-        default rel
-        global  display_array
-        extern  printf
-
-section .data
-fmt_first:  db "%ld",0
-fmt_next:   db ", %ld",0
-fmt_nl:     db 10,0
+global display_array
+extern libPuhfessorP_printSignedInteger64
 
 section .text
+
 display_array:
     push rbp
-    mov  rbp, rsp
-    push rbx
-    push r12
-    push r13              ; save i (loop index) safely
-    sub  rsp, 8           ; keep stack 16-byte aligned
+    mov rbp, rsp
 
-    mov  rbx, rdi         ; arr*
-    mov  r12, rsi         ; count
-    xor  r13, r13         ; i = 0
+    mov r8, 0
+display_loop:
+    cmp r8, rsi
+    jge done_display
 
-    cmp  r12, 0
-    jle  .print_nl
+    mov rdi, [rdi + r8*8]
+    call libPuhfessorP_printSignedInteger64
+    inc r8
+    jmp display_loop
 
-.loop:
-    mov  rax, [rbx + r13*8]
-
-    cmp  r13, 0
-    jne  .print_next
-
-    mov  rsi, rax
-    lea  rdi, [rel fmt_first]
-    xor  eax, eax
-    call printf
-    jmp  .after
-
-.print_next:
-    mov  rsi, rax
-    lea  rdi, [rel fmt_next]
-    xor  eax, eax
-    call printf
-
-.after:
-    inc  r13
-    cmp  r13, r12
-    jl   .loop
-
-.print_nl:
-    lea  rdi, [rel fmt_nl]
-    xor  eax, eax
-    call printf
-
-    add  rsp, 8
-    pop  r13
-    pop  r12
-    pop  rbx
-    leave
+done_display:
+    pop rbp
     ret
-

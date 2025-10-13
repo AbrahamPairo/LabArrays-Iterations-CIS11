@@ -1,10 +1,9 @@
-# Arrays and Iteration — CIS-11 (Fall 2025)
+# Programming Assignment - Arrays and Iteration
 
-**Student:** Abraham Pairo
-**CWID:** 3008026
-**Email:** apairo1@student.rccd.edu
+# My Information
+* name: Abraham Pairo
+* CWID: 3008026
+* Email: apairo1@student.rccd.edu
+* Assignment: Homework 4 - Arrays and Iteration
+* Course: CIS-11 (Fall 2025)
 
-**Assignment:** Arrays and Iteration (Hybrid: C / C++ / Assembly)
-**Professor:** Professor Peralta
-**Build:** `make`
-**Run:** `./main`

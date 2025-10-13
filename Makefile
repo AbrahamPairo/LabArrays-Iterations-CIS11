@@ -1,39 +1,41 @@
-# CIS-11: Arrays & Iteration
-# Hybrid C / C++ / Assembly project
+# ================================================================
+# Makefile - Arrays and Iteration Lab (CIS-11)
+# Author: Abraham Pairo
+# Description: Compiles and links C, ASM, and C++ modules
+# ================================================================
 
-CC       := gcc
-CXX      := g++
-ASM      := yasm
+# ---- Compiler and assembler setup ----
+CC = gcc
+CXX = g++
+ASM = yasm
 
-CFLAGS   := -c -Wall -gdwarf-2 -m64 -no-pie
-CXXFLAGS := -c -Wall -gdwarf-2 -m64 -std=c++17 -no-pie
-YASMFLAGS:= -f elf64 -g dwarf2 -Werror
-LDFLAGS  := -Wall -gdwarf-2 -m64 -no-pie -z noexecstack
+# ---- Compilation and linking flags ----
+CFLAGS = -Wall -gdwarf-2 -m64 -no-pie
+ASMFLAGS = -f elf64 -g dwarf2 -Werror
+CPPFLAGS = -Wall -gdwarf-2 -m64 -std=c++17 -no-pie -Werror
+LDFLAGS = -Wall -gdwarf-2 -m64 -Werror -no-pie -z noexecstack -L. -lPuhfessorP
 
-BIN_NAME := main
-BIN      := ./$(BIN_NAME)
-OBJS     := main.o manager.o display_array.o reverse.o
+# ---- Object files to build ----
+OBJS = main.o manager.o display_array.o reverse.o
 
-default: $(BIN)
-.PHONY: default run clean
+# ---- Default build rule ----
+build: $(OBJS)
+	$(CXX) $(LDFLAGS) -o main $(OBJS)
 
-$(BIN): $(OBJS)
-	$(CXX) $(LDFLAGS) -o $@ $^
-
+# ---- Compilation rules ----
 main.o: main.c
-	$(CC) $(CFLAGS) -o $@ $<
+	$(CC) $(CFLAGS) -c main.c -o main.o
 
 manager.o: manager.asm
-	$(ASM) $(YASMFLAGS) -o $@ $<
+	$(ASM) $(ASMFLAGS) manager.asm -o manager.o
 
 display_array.o: display_array.asm
-	$(ASM) $(YASMFLAGS) -o $@ $<
+	$(ASM) $(ASMFLAGS) display_array.asm -o display_array.o
 
 reverse.o: reverse.cpp
-	$(CXX) $(CXXFLAGS) -o $@ $<
+	$(CXX) $(CPPFLAGS) -c reverse.cpp -o reverse.o
 
-run: $(BIN)
-	$(BIN)
-
+# ---- Cleanup rule ----
 clean:
-	rm -f $(OBJS) $(BIN)
+	rm -f *.o main
+
