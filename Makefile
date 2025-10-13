@@ -1,28 +1,19 @@
-# ================================================================
-# Makefile - Arrays and Iteration Lab (CIS-11)
-# Author: Abraham Pairo
-# Description: Compiles and links C, ASM, and C++ modules
-# ================================================================
+CC      = gcc
+CXX     = g++
+ASM     = yasm
 
-# ---- Compiler and assembler setup ----
-CC = gcc
-CXX = g++
-ASM = yasm
-
-# ---- Compilation and linking flags ----
-CFLAGS = -Wall -gdwarf-2 -m64 -no-pie
+CFLAGS   = -Wall -gdwarf-2 -m64 -no-pie
 ASMFLAGS = -f elf64 -g dwarf2 -Werror
 CPPFLAGS = -Wall -gdwarf-2 -m64 -std=c++17 -no-pie -Werror
-LDFLAGS = -Wall -gdwarf-2 -m64 -Werror -no-pie -z noexecstack -L. -lPuhfessorP
+LDFLAGS  = -Wall -gdwarf-2 -m64 -Werror -no-pie -z noexecstack -L. -lPuhfessorP
 
-# ---- Object files to build ----
 OBJS = main.o manager.o display_array.o reverse.o
 
-# ---- Default build rule ----
+.PHONY: build clean run
+
 build: $(OBJS)
 	$(CXX) $(LDFLAGS) -o main $(OBJS)
 
-# ---- Compilation rules ----
 main.o: main.c
 	$(CC) $(CFLAGS) -c main.c -o main.o
 
@@ -35,7 +26,9 @@ display_array.o: display_array.asm
 reverse.o: reverse.cpp
 	$(CXX) $(CPPFLAGS) -c reverse.cpp -o reverse.o
 
-# ---- Cleanup rule ----
+run: build
+	./main
+
 clean:
 	rm -f *.o main
 

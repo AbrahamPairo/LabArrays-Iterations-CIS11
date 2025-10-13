@@ -1,28 +1,45 @@
-; ===============================================================
-; Program: display_array.asm
-; Author: Abraham Pairo
-; Description: Displays the array contents
-; ===============================================================
+; display_array(long* numbers, long count)
+; Prints: v0, v1, v2, ... v{n-1}\n using Prof's integer printer
 
 global display_array
 extern libPuhfessorP_printSignedInteger64
+extern printf
+
+section .rodata
+fmt_comma:  db ", ",0
+fmt_nl:     db 10,0
 
 section .text
-
 display_array:
+    ; rdi = numbers*, rsi = count
     push rbp
-    mov rbp, rsp
+    mov  rbp, rsp
+    push rbx
 
-    mov r8, 0
-display_loop:
-    cmp r8, rsi
-    jge done_display
+    xor  rbx, rbx               ; i = 0
+    test rsi, rsi
+    jz   .done_line
 
-    mov rdi, [rdi + r8*8]
+.loop:
+    mov  rax, [rdi + rbx*8]     ; load numbers[i]
+    mov  rdi, rax
     call libPuhfessorP_printSignedInteger64
-    inc r8
-    jmp display_loop
 
-done_display:
-    pop rbp
+    inc  rbx
+    cmp  rbx, rsi
+    je   .done_line
+
+    lea  rdi, [rel fmt_comma]
+    xor  eax, eax
+    call printf
+    jmp  .loop
+
+.done_line:
+    lea  rdi, [rel fmt_nl]
+    xor  eax, eax
+    call printf
+
+    pop  rbx
+    pop  rbp
     ret
+

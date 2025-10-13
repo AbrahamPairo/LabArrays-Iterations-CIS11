@@ -1,97 +1,121 @@
-; ===============================================================
-; Program: manager.asm
-; Author: Abraham Pairo
-; Course: CIS-11
-; Description: Handles input/output, reverses array, computes mean
-; ===============================================================
+; manager.asm
+; Collects up to 100 int64s, quits on negative, displays, reverses, computes mean, returns it.
 
-global manager
-extern display_array
-extern reverse
-extern libPuhfessorP_inputSignedInteger64
-extern libPuhfessorP_printSignedInteger64
+global  manager
+extern  libPuhfessorP_inputSignedInteger64
+extern  libPuhfessorP_printSignedInteger64
+extern  display_array
+extern  reverse
+extern  printf
 
-section .data
-msg_intro        db "This program will reverse your array of integers.", 10, 0
-msg_prompt       db "Enter the next integer (q to quit): ", 0
-msg_done         db "You've entered nonsense. Assuming you are done!", 10, 0
-msg_received     db "These numbers were received and placed into the array:", 10, 0
-msg_reversed     db "After the reverse function, here are the numbers in new order:", 10, 0
-msg_mean1        db "You entered %ld total numbers and their mean is %ld.", 10, 0
-msg_mean2        db "The mean will now be returned to the main function.", 10, 0
+section .rodata
+fmt_intro:    db "This program will reverse your array of integers.",10, \
+                 "Enter one integer per line.",10, \
+                 "Enter a negative number to quit.",10,10, 0
+fmt_enter:    db "Enter the next integer: ",0
+fmt_echo:     db "You entered: %ld",10,0
+fmt_received: db 10,"These numbers were received and placed into the array:",10,0
+fmt_after:    db "After the reverse function, these are the numbers of the array in their new order:",10,0
+fmt_summary:  db 10,"You entered %ld total numbers and their mean is %ld.",10,0
+fmt_return:   db "The mean will now be returned to the main function.",10,0
 
 section .text
-
 manager:
+    ; ---- prologue ----
     push rbp
-    mov rbp, rsp
-    sub rsp, 1024                 ; reserve stack space for array
-    mov rbx, rsp                  ; rbx points to array start
+    mov  rbp, rsp
+    push r12
+    push r13
+    push r14
+    push r15
 
-    xor rcx, rcx                  ; counter
-    xor rax, rax                  ; sum accumulator
+    sub  rsp, 816               ; 100*8 for array + padding
+    xor  r12, r12               ; r12 = count
+    xor  r13, r13               ; r13 = sum
+    lea  r14, [rsp]             ; r14 = base pointer to array
 
-start_input:
-    mov rdi, msg_prompt
-    call libPuhfessorP_printSignedInteger64
+    lea  rdi, [rel fmt_intro]
+    xor  eax, eax
+    call printf
 
-    call libPuhfessorP_inputSignedInteger64  ; get number
+.read_loop:
+    lea  rdi, [rel fmt_enter]
+    xor  eax, eax
+    call printf
 
-    cmp rax, 'q'                  ; check quit
-    je done_input
-    cmp rax, 'Q'
-    je done_input
+    call libPuhfessorP_inputSignedInteger64     ; rax = user integer
 
-    mov [rbx + rcx*8], rax        ; store number in array
-    add rcx, 1
-    jmp start_input
+    ; negative (including INT64_MIN from non-int input) => stop without echoing
+    cmp  rax, 0
+    jl   .done_input
 
-done_input:
-    mov rdi, msg_done
-    call libPuhfessorP_printSignedInteger64
+    ; echo entered value
+    lea  rdi, [rel fmt_echo]
+    mov  rsi, rax
+    xor  eax, eax
+    call printf
 
-    mov rdi, msg_received
-    call libPuhfessorP_printSignedInteger64
+    ; store value and accumulate sum
+    mov  [r14 + r12*8], rax
+    add  r13, rax
+    inc  r12
+    cmp  r12, 100
+    jl   .read_loop
 
-    mov rdi, rbx
-    mov rsi, rcx
+.done_input:
+    ; show numbers before reverse
+    lea  rdi, [rel fmt_received]
+    xor  eax, eax
+    call printf
+
+    mov  rdi, r14               ; numbers*
+    mov  rsi, r12               ; count
     call display_array
 
-    mov rdi, rbx
-    mov rsi, rcx
+    ; reverse then show again
+    lea  rdi, [rel fmt_after]
+    xor  eax, eax
+    call printf
+
+    mov  rdi, r14
+    mov  rsi, r12
     call reverse
 
-    mov rdi, msg_reversed
-    call libPuhfessorP_printSignedInteger64
-
-    mov rdi, rbx
-    mov rsi, rcx
+    mov  rdi, r14
+    mov  rsi, r12
     call display_array
 
-    xor rax, rax
-    xor rdx, rdx
-    xor r8, r8
+    ; mean = sum / count (guard zero)
+    xor  r15, r15               ; r15 = mean
+    test r12, r12
+    jz   .print_and_return
 
-calc_sum:
-    cmp r8, rcx
-    jge calc_mean
-    add rax, [rbx + r8*8]
-    inc r8
-    jmp calc_sum
+    mov  rax, r13               ; dividend low
+    cqo                         ; sign-extend into rdx
+    idiv r12                    ; quotient -> rax
+    mov  r15, rax
 
-calc_mean:
-    cqo
-    idiv rcx
-    mov r12, rax      ; mean result
+.print_and_return:
+    lea  rdi, [rel fmt_summary]
+    mov  rsi, r12               ; count
+    mov  rdx, r15               ; mean
+    xor  eax, eax
+    call printf
 
-    mov rdi, msg_mean1
+    mov  rdi, r15
     call libPuhfessorP_printSignedInteger64
 
-    mov rdi, msg_mean2
-    call libPuhfessorP_printSignedInteger64
+    lea  rdi, [rel fmt_return]
+    xor  eax, eax
+    call printf
 
-    mov rax, r12
+    mov  rax, r15               ; return mean
 
-    leave
+    add  rsp, 816
+    pop  r15
+    pop  r14
+    pop  r13
+    pop  r12
+    pop  rbp
     ret
 
