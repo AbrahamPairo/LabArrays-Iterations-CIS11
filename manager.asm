@@ -1,8 +1,5 @@
 ; manager.asm
-; long manager(void);
-; Reads signed long integers until 'q'/nonsense, echoes each,
-; shows array, reverses it, shows it again, prints count & mean,
-; returns mean in RAX.
+; long manager(void)
 
 default rel
 
@@ -11,17 +8,17 @@ default rel
 %define BUF_BYTES  128
 
 section .data
-intro1:        db "This program will reverse your array of integers.",10,0
-intro2:        db "Enter a sequence of long integers separated by the enter key (one integer per line). Enter 'q' to quit.",10,0
-prompt:        db "Enter the next integer: ",0
-echo_pfx:      db "You entered: ",0
-nonsense:      db "You've entered nonsense. Assuming you are done!",10,0
-received:      db 10,"These numbers were received and placed into the array:",10,0
-after_rev:     db 10,"After the reverse function, these are the numbers of the array in their new order:",10,0
-you_entered:   db 10,"You entered ",0
-totalsfx:      db " total numbers and their mean is ",0
-mean_note:     db ".",10,"The mean will now be returned to the main function.",10,0
-newline:       db 10,0
+intro1:      db "This program will reverse your array of integers.",10,0
+intro2:      db "Enter a sequence of long integers separated by the enter key (one integer per line). Enter 'q' to quit.",10,0
+prompt:      db "Enter the next integer: ",0
+echo_pfx:    db "You entered: ",0
+nonsense:    db "You've entered nonsense. Assuming you are done!",10,0
+received:    db 10,"These numbers were received and placed into the array:",10,0
+after_rev:   db 10,"After the reverse function, these are the numbers of the array in their new order:",10,0
+you_entered: db 10,"You entered ",0
+totalsfx:    db " total numbers and their mean is ",0
+mean_note:   db ".",10,"The mean will now be returned to the main function.",10,0
+newline:     db 10,0
 
 section .text
 global manager
@@ -29,200 +26,189 @@ extern display_array
 extern reverse
 extern libPuhfessorP_printSignedInteger64
 
-; ---- local helpers (NOT global) ------------------------------------
-
-; puts_cstr(rdi=cstr)
+; puts_cstr(rdi=cstr) using write(1, buf, len)
 puts_cstr:
     push rdi
     mov  rax, rdi
-.pc_len:
-    cmp byte [rax], 0
-    je  .pc_done
-    inc rax
-    jmp .pc_len
-.pc_done:
-    sub rax, rdi          ; rax=len
-    mov rdx, rax
-    pop rsi               ; rsi=ptr
-    mov rax, 1            ; write
-    mov rdi, 1            ; stdout
+  .len:
+    cmp  byte [rax], 0
+    je   .got
+    inc  rax
+    jmp  .len
+  .got:
+    sub  rax, rdi
+    mov  rdx, rax
+    pop  rsi
+    mov  rax, 1
+    mov  rdi, 1
     syscall
     ret
 
-; parse_line(buf)-> (rax=value, r8=digits_seen, r9=ok_flag)
-; buf must end with '\n'
-; returns:
-;   r9 = 1 if parsed a number, 0 if nonsense (e.g., 'q', 'what', blank)
-;   r8 = digits count (0 if none)
-;   rax = parsed signed long value (undefined if r9=0)
+; parse_line(buf) -> rax=value, r8=digits, r9=ok (1=good)
 parse_line:
-    ; rdi = buffer
-    mov r8, 0             ; digits_seen
-    mov r9, 0             ; ok = 0
-    mov r10, 1            ; sign = +1
-    mov r11, rdi          ; p = buf
+    mov  r8, 0
+    xor  r9, r9
+    mov  r10, 1               ; sign=+1
+    mov  r11, rdi
 
-    ; first char tests
-    mov bl, [r11]
-    cmp bl, 10            ; just newline?
-    je .nonsense
-    cmp bl, 'q'
-    je .nonsense
-    cmp bl, '-'
-    jne .maybe_digit
-    mov r10, -1
-    inc r11
-
-.maybe_digit:
-    xor rax, rax          ; value = 0
-.digit_loop:
-    mov bl, [r11]
-    cmp bl, 10            ; newline -> end
-    je  .end_digits
-    cmp bl, '0'
-    jb  .nonsense
-    cmp bl, '9'
-    ja  .nonsense
-    ; value = value*10 + (bl-'0')
-    mov edx, ebx
-    sub edx, '0'
-    imul rax, rax, 10
-    add rax, rdx
-    inc r8                ; digits_seen++
-    inc r11
-    jmp .digit_loop
-
-.end_digits:
-    cmp r8, 0
-    je  .nonsense
-    cmp r10, 1
-    je  .ok_set
-    neg rax
-.ok_set:
-    mov r9, 1
+    mov  dl, [r11]
+    cmp  dl, 10               ; empty line
+    je   .nope
+    cmp  dl, 'q'
+    je   .nope
+    cmp  dl, '-'
+    jne  .maybe
+    mov  r10, -1
+    inc  r11
+.maybe:
+    xor  rax, rax
+.digits:
+    mov  dl, [r11]
+    cmp  dl, 10
+    je   .enddigits
+    cmp  dl, '0'
+    jb   .nope
+    cmp  dl, '9'
+    ja   .nope
+    movzx edx, dl             ; <- ensure upper bits are zero
+    sub   edx, '0'
+    imul  rax, rax, 10
+    add   rax, rdx
+    inc   r8
+    inc   r11
+    jmp  .digits
+.enddigits:
+    test r8, r8
+    jz   .nope
+    cmp  r10, 1
+    je   .ok
+    neg  rax
+.ok:
+    mov  r9, 1
     ret
-
-.nonsense:
-    mov r9, 0
+.nope:
+    xor  r9, r9
     ret
-
-; --------------------------------------------------------------------
 
 manager:
-    ; Prologue and 16B alignment before calls
     push rbp
     mov  rbp, rsp
-    sub  rsp, 16                      ; align
-    sub  rsp, ARR_BYTES + BUF_BYTES   ; local storage
+    ; preserve ALL callee-saved we will touch
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
 
-    ; local addresses
-    lea r12, [rbp - 16 - ARR_BYTES]           ; r12 = arr base
-    lea r13, [rbp - 16 - ARR_BYTES - BUF_BYTES] ; r13 = input buffer
+    sub  rsp, ARR_BYTES + BUF_BYTES   ; keep 16B alignment
 
-    xor rsi, rsi                     ; rsi = count = 0
+    lea  r13, [rsp]                   ; input buffer
+    lea  r12, [rsp + BUF_BYTES]       ; array base
+    xor  r14, r14                     ; count = 0
+    xor  r15, r15                     ; printed_nonsense = 0
 
-    ; print intro text
-    lea rdi, [rel intro1]
+    lea  rdi, [rel intro1]
     call puts_cstr
-    lea rdi, [rel intro2]
+    lea  rdi, [rel intro2]
     call puts_cstr
 
 .read_loop:
-    lea rdi, [rel prompt]
+    lea  rdi, [rel prompt]
     call puts_cstr
 
-    ; read a line into buffer using sys_read
-    mov rax, 0       ; read
-    xor rdi, rdi     ; fd=0
-    mov rsi, r13     ; buf
-    mov rdx, BUF_BYTES
+    ; read a line
+    mov  rax, 0
+    xor  rdi, rdi
+    mov  rsi, r13
+    mov  rdx, BUF_BYTES
     syscall
-    cmp rax, 1
-    jle .finish_input
+    cmp  rax, 1
+    jle  .finish
 
-    ; parse it
-    mov rdi, r13
+    ; parse
+    mov  rdi, r13
     call parse_line
     test r9, r9
-    jz .nonsense_done
+    jz   .nonsense_once
 
-    ; store value at arr[count]
-    mov [r12 + rsi*8], rax
+    ; store first
+    mov  [r12 + r14*8], rax
 
-    ; echo "You entered: X\n"
-    lea rdi, [rel echo_pfx]
+    ; echo line: "You entered: " <value> "\n"
+    lea  rdi, [rel echo_pfx]
     call puts_cstr
-    mov rdi, rax
+    mov  rdi, [r12 + r14*8]   ; <- print exactly what we stored
     call libPuhfessorP_printSignedInteger64
-    lea rdi, [rel newline]
+    lea  rdi, [rel newline]
     call puts_cstr
 
-    inc rsi
-    cmp rsi, ARR_CAP
-    jb  .read_loop
-    jmp .finish_input
+    inc  r14
+    cmp  r14, ARR_CAP
+    jb   .read_loop
+    jmp  .finish
 
-.nonsense_done:
-    lea rdi, [rel nonsense]
+.nonsense_once:
+    cmp  r15, 0
+    jne  .finish
+    lea  rdi, [rel nonsense]
     call puts_cstr
+    mov  r15, 1
 
-.finish_input:
-    ; show received list
-    lea rdi, [rel received]
+.finish:
+    lea  rdi, [rel received]
     call puts_cstr
-    mov rdi, r12      ; ptr
-    mov rdx, rsi      ; stash count
-    mov rsi, rdx
+    mov  rdi, r12
+    mov  rsi, r14
     call display_array
 
-    ; reverse and show
-    lea rdi, [rel after_rev]
+    lea  rdi, [rel after_rev]
     call puts_cstr
-    mov rdi, r12
-    mov rsi, rdx
+    mov  rdi, r12
+    mov  rsi, r14
     call reverse
-    mov rdi, r12
-    mov rsi, rdx
+    mov  rdi, r12
+    mov  rsi, r14
     call display_array
 
-    ; compute mean
-    ; rdx = count still; protect it in rcx for idiv
-    mov rcx, rdx          ; rcx = count
-    xor rax, rax          ; sum = 0
-    xor r8,  r8           ; i = 0
+    ; sum & mean
+    xor  rax, rax
+    xor  r8,  r8
 .sum_loop:
-    cmp r8, rcx
-    jge .sum_done
-    mov r9, [r12 + r8*8]
-    add rax, r9
-    inc r8
-    jmp .sum_loop
+    cmp  r8, r14
+    jge  .sum_done
+    mov  r9, [r12 + r8*8]
+    add  rax, r9
+    inc  r8
+    jmp  .sum_loop
 .sum_done:
-    test rcx, rcx
-    jz .mean_zero
-    ; signed divide: (RDX:RAX)/RCX
+    test r14, r14
+    jz   .mean_zero
     cqo
-    idiv rcx             ; <-- grader looks for cqo + idiv
-    jmp .have_mean
+    idiv r14                  ; mean in rax
+    jmp  .have_mean
 .mean_zero:
-    xor rax, rax
+    xor  rax, rax
 .have_mean:
-    ; rax = mean, rcx = count
+    mov  rbx, rax             ; hold mean in callee-saved reg
 
-    ; "You entered " <count> " total numbers and their mean is " <mean> "."
-    lea rdi, [rel you_entered]
+    lea  rdi, [rel you_entered]
     call puts_cstr
-    mov rdi, rcx
+    mov  rdi, r14
     call libPuhfessorP_printSignedInteger64
-    lea rdi, [rel totalsfx]
+    lea  rdi, [rel totalsfx]
     call puts_cstr
-    mov rdi, rax
+    mov  rdi, rbx             ; print mean safely
     call libPuhfessorP_printSignedInteger64
-    lea rdi, [rel mean_note]
+    lea  rdi, [rel mean_note]
     call puts_cstr
 
-    ; return mean in RAX
-    mov rsp, rbp
-    pop rbp
+    mov  rax, rbx             ; return mean
+
+    add  rsp, ARR_BYTES + BUF_BYTES
+    pop  r15
+    pop  r14
+    pop  r13
+    pop  r12
+    pop  rbx
+    pop  rbp
     ret
-

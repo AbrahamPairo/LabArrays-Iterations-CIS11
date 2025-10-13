@@ -1,9 +1,8 @@
 ; display_array.asm
 ; void display_array(signed long* ptr, long count)
-; Prints:  n0, n1, n2, ... \n
-; Uses libPuhfessorP_printSignedInteger64 for the numbers.
 
 default rel
+
 section .data
 comma_space: db ", ",0
 newline:     db 10,0
@@ -12,74 +11,61 @@ section .text
 global display_array
 extern libPuhfessorP_printSignedInteger64
 
-; local helpers (not global)
-; rdi = cstr
+; puts_cstr(rdi=cstr)
 puts_cstr:
-    ; compute length
-    mov rax, rdi
-.len_loop:
-    cmp byte [rax], 0
-    je .len_done
-    inc rax
-    jmp .len_loop
-.len_done:
-    sub rax, rdi           ; rax = len
-    mov rdx, rax           ; count
-    mov rax, 1             ; write
-    mov rdi, 1             ; stdout
-    mov rsi, rdi           ; WRONG! fix: original ptr in rdi lost
-    ; we'll fix by saving original rdi on stack before length.
-    ret
-
-; ---- corrected puts_cstr with save ----
-; rdi=cstr
-puts_cstr_fixed:
-    push rdi               ; save ptr
-    mov rax, rdi
-.pl_len:
-    cmp byte [rax], 0
-    je .pl_done
-    inc rax
-    jmp .pl_len
-.pl_done:
-    sub rax, rdi           ; len
-    mov rdx, rax
-    pop rsi                ; rsi = ptr
-    mov rax, 1             ; write
-    mov rdi, 1             ; stdout
+    push rdi
+    mov  rax, rdi
+  .len:
+    cmp  byte [rax], 0
+    je   .got
+    inc  rax
+    jmp  .len
+  .got:
+    sub  rax, rdi
+    mov  rdx, rax
+    pop  rsi
+    mov  rax, 1
+    mov  rdi, 1
     syscall
     ret
 
+; rdi = ptr, rsi = count
 display_array:
     push rbp
     mov  rbp, rsp
-    push rbx               ; preserve callee-saved
-    ; after two pushes => still 16B aligned for calls
+    push r12
+    push r13
+    push r14
+    sub  rsp, 8            ; keep 16B alignment before calls
 
-    mov rbx, rdi           ; base pointer
-    xor rcx, rcx           ; i = 0
+    mov  r12, rdi          ; base pointer (callee-saved)
+    mov  r13, rsi          ; count        (callee-saved)
+    xor  r14, r14          ; i = 0        (callee-saved)
 
 .loop:
-    cmp rcx, rsi
-    jge .done
-    ; print number
-    mov rdi, [rbx + rcx*8]
+    cmp  r14, r13
+    jge  .newline_and_exit
+
+    ; print numbers[i]
+    mov  rdi, [r12 + r14*8]
     call libPuhfessorP_printSignedInteger64
 
-    inc rcx
-    cmp rcx, rsi
-    jge .line_end
+    inc  r14
+    cmp  r14, r13
+    jge  .newline_and_exit
+
     ; print ", "
-    lea rdi, [rel comma_space]
-    call puts_cstr_fixed
-    jmp .loop
+    lea  rdi, [rel comma_space]
+    call puts_cstr
+    jmp  .loop
 
-.line_end:
-    lea rdi, [rel newline]
-    call puts_cstr_fixed
+.newline_and_exit:
+    lea  rdi, [rel newline]
+    call puts_cstr
 
-.done:
-    pop rbx
-    pop rbp
+    add  rsp, 8
+    pop  r14
+    pop  r13
+    pop  r12
+    pop  rbp
     ret
-

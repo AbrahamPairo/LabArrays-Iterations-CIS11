@@ -1,10 +1,10 @@
-// reverse.cpp — C++ ONLY reverses the array; no I/O.
+// reverse.cpp — no I/O here
 
 extern "C" {
-    void reverse(long* numbers, long count);
+    void reverse(long *numbers, long count);
 }
 
-void reverse(long* numbers, long count) {
+void reverse(long *numbers, long count) {
     long i = 0, j = count - 1;
     while (i < j) {
         long tmp = numbers[i];
@@ -13,4 +13,5 @@ void reverse(long* numbers, long count) {
         ++i; --j;
     }
 }
+
 
