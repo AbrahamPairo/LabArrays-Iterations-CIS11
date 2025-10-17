@@ -11,7 +11,7 @@ section .text
 global display_array
 extern libPuhfessorP_printSignedInteger64
 
-; puts_cstr(rdi=cstr)
+; puts_cstr(rdi=cstr) -> write(1, cstr, strlen)
 puts_cstr:
     push rdi
     mov  rax, rdi
@@ -21,11 +21,11 @@ puts_cstr:
     inc  rax
     jmp  .len
   .got:
-    sub  rax, rdi
+    sub  rax, rdi         ; rax = len
     mov  rdx, rax
-    pop  rsi
-    mov  rax, 1
-    mov  rdi, 1
+    pop  rsi              ; rsi = buf
+    mov  rax, 1           ; write
+    mov  rdi, 1           ; fd = stdout
     syscall
     ret
 
@@ -36,17 +36,16 @@ display_array:
     push r12
     push r13
     push r14
-    sub  rsp, 8            ; keep 16B alignment before calls
+    sub  rsp, 8           ; keep 16B alignment
 
-    mov  r12, rdi          ; base pointer (callee-saved)
-    mov  r13, rsi          ; count        (callee-saved)
-    xor  r14, r14          ; i = 0        (callee-saved)
+    mov  r12, rdi         ; base
+    mov  r13, rsi         ; count
+    xor  r14, r14         ; i = 0
 
 .loop:
     cmp  r14, r13
     jge  .newline_and_exit
 
-    ; print numbers[i]
     mov  rdi, [r12 + r14*8]
     call libPuhfessorP_printSignedInteger64
 
@@ -54,7 +53,6 @@ display_array:
     cmp  r14, r13
     jge  .newline_and_exit
 
-    ; print ", "
     lea  rdi, [rel comma_space]
     call puts_cstr
     jmp  .loop
@@ -69,3 +67,4 @@ display_array:
     pop  r12
     pop  rbp
     ret
+

@@ -5,7 +5,8 @@ ASM     = yasm
 CFLAGS   = -Wall -gdwarf-2 -m64 -no-pie
 ASMFLAGS = -f elf64 -g dwarf2 -Werror
 CPPFLAGS = -Wall -gdwarf-2 -m64 -std=c++17 -no-pie -Werror
-LDFLAGS  = -Wall -gdwarf-2 -m64 -Werror -no-pie -z noexecstack -L. -lPuhfessorP
+# Note the -L. -lPuhfessorP and the rpath to the binary's folder
+LDFLAGS  = -Wall -gdwarf-2 -m64 -Werror -no-pie -z noexecstack -L. -lPuhfessorP -Wl,-rpath,'$$ORIGIN'
 
 OBJS = main.o manager.o display_array.o reverse.o
 
